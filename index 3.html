@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Трекер дел и процессов</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg-cream: #faf5e8;
+    --sky-blue: #9cb4c5;
+    --sky-dark: #7b97ab;
+    --sand-light: #f3e2c7;
+    --sand-border: #d5b284;
+    --sea-mint: #a4d2ce;
+    --sea-soft: #d9ecea;
+    --sea-border: #8ebdb9;
+    --text-main: #2f4347;
+    --text-muted: #556e70;
+    --white: #ffffff;
+    --danger-soft: #f5dada;
+    --danger-text: #8c3b3b;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-cream);
+    color: var(--text-main);
+    line-height: 1.45;
+    padding: 14px;
+    max-width: 680px;
+    margin: 0 auto;
+    overflow-x: hidden;
+  }
+
+  /* Шапка */
+  .header {
+    background-color: var(--sky-blue);
+    color: var(--white);
+    padding: 16px 18px;
+    border-radius: 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 12px rgba(47, 67, 71, 0.08);
+  }
+
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .header h1 {
+    font-size: 19px;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
+  }
+
+  .user-badge {
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.25);
+    padding: 3px 9px;
+    border-radius: 12px;
+    font-weight: 600;
+  }
+
+  .sync-status {
+    font-size: 11px;
+    opacity: 0.9;
+    margin-bottom: 10px;
+  }
+
+  /* Сводка статистики */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .stat-card {
+    background: rgba(255, 255, 255, 0.24);
+    border-radius: 10px;
+    padding: 7px 4px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    opacity: 0.92;
+    margin-top: 2px;
+  }
+
+  /* Форма добавления дела */
+  .add-box {
+    background: var(--white);
+    border: 1.5px solid var(--sea-border);
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 3px 10px rgba(47, 67, 71, 0.04);
+  }
+
+  .add-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .add-input {
+    flex: 1;
+    min-width: 0;
+    border: 1.5px solid var(--sea-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text-main);
+    background: var(--bg-cream);
+  }
+
+  .add-input:focus {
+    outline: none;
+    border-color: var(--sky-dark);
+    background: var(--white);
+  }
+
+  .add-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .select-pill {
+    flex: 1;
+    min-width: 0;
+    border: 1.5px solid var(--sea-border);
+    border-radius: 10px;
+    padding: 8px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-main);
+    background: var(--white);
+  }
+
+  .btn-add {
+    background: var(--sky-dark);
+    color: var(--white);
+    border: none;
+    border-radius: 10px;
+    padding: 9px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .btn-add:active {
+    transform: scale(0.98);
+  }
+
+  /* Фильтры и поиск */
+  .filter-bar {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    margin-bottom: 10px;
+    scrollbar-width: none;
+  }
+  .filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-btn {
+    background: var(--white);
+    border: 1.5px solid var(--sea-border);
+    color: var(--text-muted);
+    padding: 7px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .tab-btn.active {
+    background: var(--sea-mint);
+    border-color: var(--text-main);
+    color: var(--text-main);
+  }
+
+  .search-row {
+    margin-bottom: 12px;
+  }
+
+  .search-input {
+    width: 100%;
+    border: 1px solid var(--sea-border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    background: var(--white);
+    color: var(--text-main);
+  }
+
+  /* Карточка задачи */
+  .task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .task-card {
+    background: var(--white);
+    border: 1.5px solid var(--sea-border);
+    border-radius: 14px;
+    padding: 13px 14px;
+    box-shadow: 0 2px 8px rgba(47, 67, 71, 0.04);
+    transition: opacity 0.2s;
+  }
+
+  .task-card.is-done {
+    background: #f4f8f7;
+    border-color: #b7d4d1;
+  }
+
+  .task-card.is-archived {
+    opacity: 0.78;
+    background: #f7f4ec;
+  }
+
+  .task-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .task-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+
+  .badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  .badge-new {
+    background: var(--sand-light);
+    color: var(--text-main);
+    border: 1px solid var(--sand-border);
+  }
+
+  .badge-progress {
+    background: #dce8f0;
+    color: #2f4347;
+    border: 1px solid var(--sky-blue);
+  }
+
+  .badge-done {
+    background: var(--sea-mint);
+    color: var(--text-main);
+    border: 1px solid var(--sea-border);
+  }
+
+  .badge-cat {
+    background: var(--bg-cream);
+    color: var(--text-muted);
+    border: 1px solid #dfd7c5;
+  }
+
+  .badge-priority-high {
+    background: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  .task-date {
+    font-size: 10px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .task-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 4px;
+    word-break: break-word;
+  }
+
+  .task-card.is-done .task-title {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+
+  .task-note {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    background: var(--bg-cream);
+    padding: 6px 9px;
+    border-radius: 8px;
+    word-break: break-word;
+  }
+
+  /* Переключатель стадий внутри карточки */
+  .stage-switcher {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    background: var(--bg-cream);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid #e3dac6;
+    margin-bottom: 9px;
+  }
+
+  .stage-btn {
+    border: none;
+    background: transparent;
+    padding: 6px 4px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .stage-btn.active-new {
+    background: var(--sand-light);
+    color: var(--text-main);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .stage-btn.active-progress {
+    background: var(--sky-blue);
+    color: var(--white);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  .stage-btn.active-done {
+    background: var(--sea-mint);
+    color: var(--text-main);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  /* Нижние действия карточки */
+  .task-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid #edf2f1;
+    padding-top: 8px;
+  }
+
+  .footer-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .mini-btn {
+    background: var(--bg-cream);
+    border: 1px solid var(--sea-border);
+    color: var(--text-main);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  .mini-btn.del {
+    border-color: #e0b4b4;
+    color: var(--danger-text);
+    background: #fdf6f6;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 28px 16px;
+    background: var(--white);
+    border: 1.5px dashed var(--sea-border);
+    border-radius: 14px;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  /* Модальное окно редактирования заметки */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(47, 67, 71, 0.45);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-card {
+    background: var(--white);
+    border: 2px solid var(--sea-border);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 420px;
+    padding: 16px;
+  }
+
+  .modal-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+
+  .modal-textarea {
+    width: 100%;
+    min-height: 80px;
+    border: 1.5px solid var(--sea-border);
+    border-radius: 10px;
+    padding: 9px;
+    font-family: inherit;
+    font-size: 13px;
+    background: var(--bg-cream);
+    margin-bottom: 10px;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <h1>📋 Мои дела и процессы</h1>
+    <span class="user-badge" id="userBadge">Локальный режим</span>
+  </div>
+  <div class="sync-status" id="syncStatus">Сохраняется автоматически</div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-num" id="statNew">0</div>
+      <div class="stat-label">Новые</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="statProgress">0</div>
+      <div class="stat-label">В процессе</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="statDone">0</div>
+      <div class="stat-label">Выполнено</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="statArchive">0</div>
+      <div class="stat-label">В архиве</div>
+    </div>
+  </div>
+</div>
+
+<!-- Блок добавления новой задачи -->
+<div class="add-box">
+  <div class="add-row">
+    <input type="text" id="taskInput" class="add-input" placeholder="Новое дело или задача..." onkeydown="if(event.key==='Enter') addTask()">
+  </div>
+  <div class="add-controls">
+    <select id="catSelect" class="select-pill">
+      <option value="Личное">🌿 Личное</option>
+      <option value="Работа">💼 Работа</option>
+      <option value="Проект / Бот">🤖 Проект / Бот</option>
+      <option value="Покупки">🛍️ Покупки</option>
+      <option value="Идеи">💡 Идеи</option>
+    </select>
+    <select id="prioSelect" class="select-pill">
+      <option value="normal">Обычный</option>
+      <option value="high">🔥 Важно</option>
+    </select>
+    <button class="btn-add" onclick="addTask()">+ Добавить</button>
+  </div>
+</div>
+
+<!-- Вкладки фильтрации -->
+<div class="filter-bar">
+  <button class="tab-btn active" data-filter="active_all" onclick="setFilter('active_all', this)">Все активные</button>
+  <button class="tab-btn" data-filter="new" onclick="setFilter('new', this)">Новые</button>
+  <button class="tab-btn" data-filter="progress" onclick="setFilter('progress', this)">В процессе</button>
+  <button class="tab-btn" data-filter="done" onclick="setFilter('done', this)">Выполненные</button>
+  <button class="tab-btn" data-filter="archive" onclick="setFilter('archive', this)">📦 Архив</button>
+</div>
+
+<!-- Поиск -->
+<div class="search-row">
+  <input type="text" id="searchInput" class="search-input" placeholder="🔍 Поиск по делам и заметкам..." oninput="render()">
+</div>
+
+<!-- Список задач -->
+<div class="task-list" id="taskList"></div>
+
+<!-- Модальное окно для комментария к делу -->
+<div class="modal-backdrop" id="noteModal">
+  <div class="modal-card">
+    <div class="modal-title" id="modalTaskTitle">Детали задачи</div>
+    <textarea id="modalNoteInput" class="modal-textarea" placeholder="Добавьте детали, ссылки или следующий шаг..."></textarea>
+    <div class="modal-actions">
+      <button class="mini-btn" onclick="closeModal()">Отмена</button>
+      <button class="btn-add" onclick="saveModalNote()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // =========================================================================
+  // НАСТРОЙКИ ПОДКЛЮЧЕНИЯ К N8N (вставьте ваши Webhook URL, когда будете готовы)
+  // Если оставить пустыми, приложение работает автономно в памяти телефона/Telegram
+  // =========================================================================
+  const N8N_GET_URL = "";  // Например: "https://ваш-n8n.ru/webhook/tasks-get"
+  const N8N_SAVE_URL = ""; // Например: "https://ваш-n8n.ru/webhook/tasks-save"
+
+  const STORAGE_KEY = "pastel_task_tracker_v1";
+  let currentFilter = "active_all";
+  let editingTaskId = null;
+
+  // Инициализация Telegram WebApp
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  let tgUser = null;
+
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      tgUser = tg.initDataUnsafe.user;
+      document.getElementById("userBadge").textContent = tgUser.first_name || ("ID: " + tgUser.id);
+    } else {
+      document.getElementById("userBadge").textContent = "Telegram Mini App";
+    }
+  }
+
+  // Начальные демо-задачи (появятся только при самом первом открытии)
+  let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
+    {
+      id: Date.now() - 2000,
+      title: "Подключить Webhook n8n к мини-приложению",
+      category: "Проект / Бот",
+      priority: "high",
+      status: "progress", // new | progress | done
+      archived: false,
+      note: "Вставить ссылки на вебхуки в начало файла index.html",
+      createdAt: formatDate(new Date())
+    },
+    {
+      id: Date.now() - 1000,
+      title: "Протестировать переключение стадий и архив",
+      category: "Личное",
+      priority: "normal",
+      status: "new",
+      archived: false,
+      note: "",
+      createdAt: formatDate(new Date())
+    }
+  ];
+
+  function formatDate(d) {
+    const day = String(d.getDate()).padStart(2, "0");
+    const mon = String(d.getMonth() + 1).padStart(2, "0");
+    return `${day}.${mon}`;
+  }
+
+  function setStatusText(text) {
+    document.getElementById("syncStatus").textContent = text;
+  }
+
+  // Загрузка задач из n8n (если указан N8N_GET_URL)
+  async function loadFromN8n() {
+    if (!N8N_GET_URL) return;
+    try {
+      setStatusText("Синхронизация с базой бота...");
+      const userId = tgUser ? tgUser.id : "guest";
+      const url = `${N8N_GET_URL}?user_id=${encodeURIComponent(userId)}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.tasks)) {
+          tasks = data.tasks;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+          render();
+          setStatusText("Синхронизировано с базой бота ✓");
+        }
+      }
+    } catch (e) {
+      setStatusText("Офлайн-режим (данные сохранены локально)");
+    }
+  }
+
+  // Сохранение в localStorage и отправка в n8n (если указан N8N_SAVE_URL)
+  async function syncTasks(actionType = "update", changedTask = null) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    render();
+
+    if (!N8N_SAVE_URL) {
+      setStatusText("Сохранено в памяти устройства ✓");
+      return;
+    }
+
+    try {
+      setStatusText("Сохранение в базу бота...");
+      const payload = {
+        action: actionType,
+        user: tgUser || { id: "guest", first_name: "Гость" },
+        changed_task: changedTask,
+        all_tasks: tasks,
+        updated_at: new Date().toISOString()
+      };
+
+      const res = await fetch(N8N_SAVE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        setStatusText("Сохранено в памяти бота ✓");
+      } else {
+        setStatusText("Ошибка ответа сервера (сохранено локально)");
+      }
+    } catch (e) {
+      setStatusText("Нет связи с сервером (сохранено локально)");
+    }
+  }
+
+  function addTask() {
+    const input = document.getElementById("taskInput");
+    const title = input.value.trim();
+    if (!title) return;
+
+    const newTask = {
+      id: Date.now(),
+      title: title,
+      category: document.getElementById("catSelect").value,
+      priority: document.getElementById("prioSelect").value,
+      status: "new",
+      archived: false,
+      note: "",
+      createdAt: formatDate(new Date())
+    };
+
+    tasks.unshift(newTask);
+    input.value = "";
+    if (currentFilter === "archive" || currentFilter === "done") {
+      currentFilter = "active_all";
+      updateFilterTabs();
+    }
+    syncTasks("create", newTask);
+  }
+
+  function setTaskStatus(id, newStatus) {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+    task.status = newStatus;
+    if (tg && tg.HapticFeedback) {
+      tg.HapticFeedback.impactOccurred("light");
+    }
+    syncTasks("status_change", task);
+  }
+
+  function toggleArchive(id) {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+    task.archived = !task.archived;
+    syncTasks(task.archived ? "archive" : "unarchive", task);
+  }
+
+  function deleteTask(id) {
+    if (!confirm("Удалить это дело навсегда?")) return;
+    const removed = tasks.find(t => t.id === id);
+    tasks = tasks.filter(t => t.id !== id);
+    syncTasks("delete", removed);
+  }
+
+  function openNoteModal(id) {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+    editingTaskId = id;
+    document.getElementById("modalTaskTitle").textContent = task.title;
+    document.getElementById("modalNoteInput").value = task.note || "";
+    document.getElementById("noteModal").classList.add("open");
+  }
+
+  function closeModal() {
+    editingTaskId = null;
+    document.getElementById("noteModal").classList.remove("open");
+  }
+
+  function saveModalNote() {
+    const task = tasks.find(t => t.id === editingTaskId);
+    if (task) {
+      task.note = document.getElementById("modalNoteInput").value.trim();
+      syncTasks("edit_note", task);
+    }
+    closeModal();
+  }
+
+  function setFilter(filterName, btn) {
+    currentFilter = filterName;
+    updateFilterTabs();
+    render();
+  }
+
+  function updateFilterTabs() {
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.filter === currentFilter);
+    });
+  }
+
+  function render() {
+    // Подсчёт статистики
+    const activeTasks = tasks.filter(t => !t.archived);
+    const countNew = activeTasks.filter(t => t.status === "new").length;
+    const countProgress = activeTasks.filter(t => t.status === "progress").length;
+    const countDone = activeTasks.filter(t => t.status === "done").length;
+    const countArchive = tasks.filter(t => t.archived).length;
+
+    document.getElementById("statNew").textContent = countNew;
+    document.getElementById("statProgress").textContent = countProgress;
+    document.getElementById("statDone").textContent = countDone;
+    document.getElementById("statArchive").textContent = countArchive;
+
+    // Фильтрация списка
+    const query = document.getElementById("searchInput").value.trim().toLowerCase();
+    const filtered = tasks.filter(t => {
+      if (currentFilter === "archive") {
+        if (!t.archived) return false;
+      } else {
+        if (t.archived) return false;
+        if (currentFilter === "new" && t.status !== "new") return false;
+        if (currentFilter === "progress" && t.status !== "progress") return false;
+        if (currentFilter === "done" && t.status !== "done") return false;
+      }
+      if (query) {
+        const inTitle = t.title.toLowerCase().includes(query);
+        const inNote = (t.note || "").toLowerCase().includes(query);
+        const inCat = (t.category || "").toLowerCase().includes(query);
+        return inTitle || inNote || inCat;
+      }
+      return true;
+    });
+
+    const listEl = document.getElementById("taskList");
+    listEl.innerHTML = "";
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="empty-state">В этом разделе пока пусто.<br>Добавьте новое дело сверху или переключите вкладку.</div>`;
+      return;
+    }
+
+    filtered.forEach(t => {
+      const card = document.createElement("div");
+      card.className = "task-card" + (t.status === "done" ? " is-done" : "") + (t.archived ? " is-archived" : "");
+
+      let statusBadge = `<span class="badge badge-new">Новое</span>`;
+      if (t.status === "progress") statusBadge = `<span class="badge badge-progress">В процессе</span>`;
+      if (t.status === "done") statusBadge = `<span class="badge badge-done">Выполнено ✓</span>`;
+
+      const prioBadge = t.priority === "high" ? `<span class="badge badge-priority-high">🔥 Важно</span>` : "";
+      const noteHtml = t.note ? `<div class="task-note">${escapeHtml(t.note)}</div>` : "";
+
+      card.innerHTML = `
+        <div class="task-top">
+          <div class="task-badges">
+            ${statusBadge}
+            <span class="badge badge-cat">${escapeHtml(t.category)}</span>
+            ${prioBadge}
+          </div>
+          <span class="task-date">${t.createdAt}</span>
+        </div>
+        <div class="task-title">${escapeHtml(t.title)}</div>
+        ${noteHtml}
+        ${!t.archived ? `
+        <div class="stage-switcher">
+          <button class="stage-btn ${t.status === 'new' ? 'active-new' : ''}" onclick="setTaskStatus(${t.id}, 'new')">Новое</button>
+          <button class="stage-btn ${t.status === 'progress' ? 'active-progress' : ''}" onclick="setTaskStatus(${t.id}, 'progress')">В процессе</button>
+          <button class="stage-btn ${t.status === 'done' ? 'active-done' : ''}" onclick="setTaskStatus(${t.id}, 'done')">Готово ✓</button>
+        </div>
+        ` : ""}
+        <div class="task-footer">
+          <div class="footer-actions">
+            <button class="mini-btn" onclick="openNoteModal(${t.id})">📝 Заметка</button>
+            <button class="mini-btn" onclick="toggleArchive(${t.id})">${t.archived ? "↩ Вернуть" : "📦 В архив"}</button>
+          </div>
+          <button class="mini-btn del" onclick="deleteTask(${t.id})">Удалить</button>
+        </div>
+      `;
+      listEl.appendChild(card);
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  render();
+  loadFromN8n();
+</script>
+
+</body>
+</html>
